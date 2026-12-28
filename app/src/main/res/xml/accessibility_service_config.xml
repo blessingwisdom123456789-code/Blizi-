@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="Blizi Accessibility Service — reads screen and performs actions"
+    android:eventTypes="typeWindowStateChanged|typeViewClicked|typeViewTextChanged|typeWindowContentChanged"
+    android:feedbackType="feedbackGeneric"
+    android:notificationTimeout="100"
+    android:packageNames="@null"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:accessibilityFlags="flagRequestTouchExplorationMode|flagReportViewIds"
+    android:settingsActivity="com.bliziagent.ui.settings.SettingsScreen" />
