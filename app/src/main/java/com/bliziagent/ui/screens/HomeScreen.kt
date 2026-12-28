@@ -1,4 +1,4 @@
-package com.bliziagent.ui.interface
+package com.bliziagent.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn

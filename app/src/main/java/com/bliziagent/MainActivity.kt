@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.bliziagent.container.BliziContainer
-import com.bliziagent.ui.interface.HomeScreen
+import com.bliziagent.ui.screens.HomeScreen
 import com.bliziagent.ui.theme.BliziTheme
 
 class MainActivity : ComponentActivity() {
