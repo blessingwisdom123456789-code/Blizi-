@@ -31,7 +31,7 @@ class NvidiaModel(
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    private val JSON_TYPE: MediaType = MediaType.Companion.parse("application/json")
+    private val JSON_TYPE: MediaType = MediaType.Companion.parse("application/json")!!
 
     suspend fun planNextAction(
         systemPrompt: String,
@@ -86,7 +86,7 @@ class NvidiaModel(
 
     private fun buildJsonBody(systemPrompt: String, userPrompt: String, config: ModelConfig): String {
         return """{
-  "model": "${config.model}",
+  "model": "${escapeJson(config.model)}",
   "messages": [
     {"role": "system", "content": "${escapeJson(systemPrompt)}"},
     {"role": "user", "content": "${escapeJson(userPrompt)}"}
