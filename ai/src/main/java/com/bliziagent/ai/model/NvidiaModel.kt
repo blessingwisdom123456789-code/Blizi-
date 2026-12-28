@@ -5,8 +5,7 @@ import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.parse
-import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -45,58 +44,27 @@ class NvidiaModel(
             return ModelPlan(
                 action = null,
                 reasoning = null,
-                rawReply = "No NVIDIA API key configured. Please add it in Settings."
+                rawReply = "No NVIDIA API key configured."
             )
         }
 
         val toolsJson = availableTools.joinToString(separator = "\n") { "- ${it.name}: ${it.description}" }
-        val previousJson = if (previousActions.isNotEmpty()) previousActions.joinToString("\n- ") else "None yet"
 
         val userPrompt = """
         GOAL: $goal
-
         SCREEN: $screenSummary
+        TOOLS: $toolsJson
 
-        PREVIOUS ACTIONS:
-        $previousJson
-
-        AVAILABLE TOOLS:
-        $toolsJson
-
-        Decide the NEXT SINGLE action. Reply with ONLY a JSON object:
-        {
-          "tool": "tool_name",
-          "arguments": {"key": "value"},
-          "expectedChange": "what should change on screen",
-          "isLikelyComplete": true/false
-        }
-
-        If the task is already complete, set tool to "done" and arguments to {}.
-        If you need more information, set tool to "ask_user" with arguments {"question": "..."}.
-        Do not explain. JSON only.
+        Reply with JSON only: {"tool":"name","arguments":{}}
+        If done: {"tool":"done","arguments":{}}
+        If stuck: {"tool":"done","arguments":{}}
         """.trimIndent()
 
         return try {
             val response = chat(systemPrompt, userPrompt, config)
             parsePlan(response)
         } catch (e: Exception) {
-            val fallbackConfig = ModelConfig(
-                apiKey = config.apiKey,
-                baseUrl = config.baseUrl,
-                model = "nvidia/nemotron-4-340b-instruct",
-                temperature = config.temperature,
-                maxTokens = config.maxTokens
-            )
-            try {
-                val response = chat(systemPrompt, userPrompt, fallbackConfig)
-                parsePlan(response)
-            } catch (e2: Exception) {
-                ModelPlan(
-                    action = null,
-                    reasoning = null,
-                    rawReply = "Model unavailable: ${e2.message ?: e2.javaClass.simpleName}"
-                )
-            }
+            ModelPlan(action = null, reasoning = null, rawReply = "Error: ${e.message}")
         }
     }
 
@@ -106,11 +74,11 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.create(body, MediaType.Companion.parse("application/json")))
+            .post(RequestBody.Companion.create(body, "application/json".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw RuntimeException("HTTP ${response.code}: ${response.body?.string() ?: ""}")
+                throw RuntimeException("HTTP ${response.code}")
             }
             response.body?.string() ?: ""
         }
@@ -123,14 +91,14 @@ class NvidiaModel(
     {"role": "system", "content": "${escapeJson(systemPrompt)}"},
     {"role": "user", "content": "${escapeJson(userPrompt)}"}
   ],
-  "temperature": ${config.temperature},
-  "max_tokens": ${config.maxTokens},
+  "temperature": 0.7,
+  "max_tokens": 1024,
   "stream": false
 }"""
     }
 
     private fun escapeJson(s: String): String {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
     }
 
     private fun parsePlan(rawReply: String): ModelPlan {
