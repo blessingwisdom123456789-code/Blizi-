@@ -15,7 +15,7 @@ data class NvidiaModelInfo(
 class ModelCatalog(
     private val settings: SettingsRepository
 ) {
-    private const val BASE_URL = "https://integrate.api.nvidia.com/v1"
+    private val baseUrl = "https://integrate.api.nvidia.com/v1"
 
     suspend fun listAvailableModels(apiKey: String): List<NvidiaModelInfo> {
         // Known NVIDIA NIM models - no network parsing needed
