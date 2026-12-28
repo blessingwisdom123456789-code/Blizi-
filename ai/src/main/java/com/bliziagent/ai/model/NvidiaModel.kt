@@ -11,9 +11,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.parseToJsonElement
 
 data class NvidiaModelConfig(
@@ -42,10 +40,11 @@ class NvidiaModel(
     private val scope: CoroutineScope
 ) {
     private val client = OkHttpClient.Builder()
-        .connectTimeoutInMs(30_000)
-        .readTimeoutInMs(30_000)
+        .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
     private val json = Json { ignoreUnknownKeys = true }
+    private val JSON_TYPE = okhttp3.MediaType.get("application/json")
 
     suspend fun planNextAction(
         systemPrompt: String,
@@ -130,16 +129,17 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.toMediaType(body.toString(), toMediaType("application/json")!!))
+            .post(RequestBody.Companion.toMediaType(body.toString(), JSON_TYPE))
             .build()
 
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 throw RuntimeException("HTTP ${response.code}: ${response.body?.string() ?: ""}")
             }
-            val responseJson = json.parseToJsonElement(response.body!!.string()) as JsonObject
-            val choices = responseJson["choices"] as? JsonArray ?: return@use ""
-            val message = choices.firstOrNull()?.let { it as? JsonObject }?.get("message") as? JsonObject ?: return@use ""
+            val responseBody = response.body?.string() ?: ""
+            val responseJson = json.parseToJsonElement(responseBody) as JsonObject
+            val choices = responseJson["choices"]?.jsonObject?.jsonArray ?: emptyList()
+            val message = choices.firstOrNull()?.jsonObject?.get("message") as? JsonObject ?: emptyMap()
             message["content"]?.toString() ?: ""
         }
     }
