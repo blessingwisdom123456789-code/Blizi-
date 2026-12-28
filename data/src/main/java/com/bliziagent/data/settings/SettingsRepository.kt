@@ -30,12 +30,12 @@ class SettingsRepository(
     private val secretCipher: SecretCipher,
     private val scope: CoroutineScope
 ) {
-    private const val KEY_NVIDIA_API_KEY = "nvidia_api_key"
-    private const val KEY_NVIDIA_BASE_URL = "nvidia_base_url"
-    private const val KEY_NVIDIA_MODEL = "nvidia_model"
-    private const val KEY_FISH_API_KEY = "fish_audio_api_key"
-    private const val KEY_FISH_MODEL_ID = "fish_audio_model_id"
-    private const val KEY_VOICE_ENABLED = "voice_enabled"
+    private val KEY_NVIDIA_API_KEY = "nvidia_api_key"
+    private val KEY_NVIDIA_BASE_URL = "nvidia_base_url"
+    private val KEY_NVIDIA_MODEL = "nvidia_model"
+    private val KEY_FISH_API_KEY = "fish_audio_api_key"
+    private val KEY_FISH_MODEL_ID = "fish_audio_model_id"
+    private val KEY_VOICE_ENABLED = "voice_enabled"
 
     suspend fun saveNvidiaConfigSync(
         apiKey: String,
@@ -45,22 +45,24 @@ class SettingsRepository(
         maxTokens: Int
     ) {
         val encrypted = secretCipher.encrypt(apiKey)
-        context.getSharedPreferences("blizi_settings_sync", Context.MODE_PRIVATE).edit {
+        val prefs = context.getSharedPreferences("blizi_settings_sync", Context.MODE_PRIVATE)
+        prefs.edit {
             putString(KEY_NVIDIA_API_KEY, encrypted)
             putString(KEY_NVIDIA_BASE_URL, baseUrl)
             putString(KEY_NVIDIA_MODEL, model)
             putString("nvidia_temperature", temperature.toString())
             putString("nvidia_max_tokens", maxTokens.toString())
-        }.apply()
+        }
     }
 
     suspend fun saveFishAudioConfigSync(apiKey: String, modelId: String, enabled: Boolean) {
         val encrypted = secretCipher.encrypt(apiKey)
-        context.getSharedPreferences("blizi_settings_sync", Context.MODE_PRIVATE).edit {
+        val prefs = context.getSharedPreferences("blizi_settings_sync", Context.MODE_PRIVATE)
+        prefs.edit {
             putString(KEY_FISH_API_KEY, encrypted)
             putString(KEY_FISH_MODEL_ID, modelId)
             putString(KEY_VOICE_ENABLED, enabled.toString())
-        }.apply()
+        }
     }
 
     fun currentModelConfig(): ModelConfig? {

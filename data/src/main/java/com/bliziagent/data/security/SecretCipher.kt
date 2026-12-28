@@ -10,10 +10,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class SecretCipher(private val context: Context) {
-    private const val KEYSTORE = "AndroidKeyStore"
-    private const val KEY_ALIAS = "blizi_secret_key_v1"
-    private const val TRANSFORMATION = "AES/GCM/NoPadding"
-    private const val IV_LENGTH = 12
+    private val KEYSTORE = "AndroidKeyStore"
+    private val KEY_ALIAS = "blizi_secret_key_v1"
+    private val TRANSFORMATION = "AES/GCM/NoPadding"
+    private val IV_LENGTH = 12
 
     private fun getSecretKey(): SecretKey {
         val keystore = KeyStore.getInstance(KEYSTORE)
