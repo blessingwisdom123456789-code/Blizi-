@@ -5,7 +5,6 @@ import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -32,7 +31,7 @@ class NvidiaModel(
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    private val JSON_TYPE = "application/json".toMediaType()
+    private val JSON_TYPE: MediaType = MediaType.Companion.parse("application/json")
 
     suspend fun planNextAction(
         systemPrompt: String,
@@ -166,15 +165,17 @@ class NvidiaModel(
 
     private fun extractJsonString(json: String, key: String): String? {
         val pattern = "\"${key}\"\\s*:\\s*\"([^\"]*)\"".toRegex()
-        return pattern.find(json)?.groupValues?.get(1)
+        return pattern.find(json)?.groupValues?.getOrNull(1)
     }
 
     private fun extractJsonMap(json: String, key: String): Map<String, Any> {
         val pattern = "\"${key}\"\\s*:\\s*\\{([^}]*)\\}".toRegex()
-        return pattern.find(json)?.groupValues?.get(1)?.split(",")?.associate { pair ->
-            val kv = pair.split(":", limit = 2)
-            if (kv.size == 2) kv[0].trim().trim('"') to kv[1].trim().trim('"') else null
-        }?.filterNotNull() ?: emptyMap()
+        return pattern.find(json)?.groupValues?.getOrNull(1)?.let { inner ->
+            inner.split(",").associate { pair ->
+                val kv = pair.split(":", limit = 2)
+                if (kv.size == 2) kv[0].trim().trim('"') to kv[1].trim().trim('"') else null
+            }.filterNotNull()
+        } ?: emptyMap()
     }
 
     suspend fun verifyApiKey(apiKey: String): Boolean {
