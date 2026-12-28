@@ -11,9 +11,10 @@ import okhttp3.RequestBody
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.parseToJsonElement
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.parseToJsonElement
 
 data class NvidiaModelConfig(
     val apiKey: String,
@@ -137,11 +138,9 @@ class NvidiaModel(
                 throw RuntimeException("HTTP ${response.code}: ${response.body?.string() ?: ""}")
             }
             val responseJson = json.parseToJsonElement(response.body!!.string()) as JsonObject
-            val choices = responseJson["choices"]?.jsonObject?.jsonArray ?: emptyList()
-            val message = choices.firstOrNull()?.jsonObject?.get("message") as? JsonObject ?: emptyMap()
-            val content = message["content"]
-            if (content is JsonObject) content["content"]?.toString() ?: ""
-            else content?.toString() ?: ""
+            val choices = responseJson["choices"] as? JsonArray ?: return@use ""
+            val message = choices.firstOrNull()?.let { it as? JsonObject }?.get("message") as? JsonObject ?: return@use ""
+            message["content"]?.toString() ?: ""
         }
     }
 
