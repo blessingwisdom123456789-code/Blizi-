@@ -170,7 +170,8 @@ class NvidiaModel(
 
     private fun extractJsonMap(json: String, key: String): Map<String, Any> {
         val pattern = "\"${key}\"\\s*:\\s*\\{([^}]*)\\}".toRegex()
-        return pattern.find(json)?.groupValues?.getOrNull(1)?.let { inner ->
+        val match = pattern.find(json)?.groupValues?.getOrNull(1)
+        return match?.let { inner ->
             inner.split(",").associate { pair ->
                 val kv = pair.split(":", limit = 2)
                 if (kv.size == 2) kv[0].trim().trim('"') to kv[1].trim().trim('"') else null
