@@ -1,5 +1,6 @@
 package com.bliziagent.ai.model
 
+import com.bliziagent.data.settings.ModelConfig
 import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,19 +9,6 @@ import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.parseToJsonElement
-
-data class NvidiaModelConfig(
-    val apiKey: String,
-    val baseUrl: String = "https://integrate.api.nvidia.com/v1",
-    val model: String = "nvidia/nemotron-4-340b-instruct",
-    val temperature: Double = 0.7,
-    val maxTokens: Int = 1024
-)
 
 data class PlannedAction(
     val tool: String,
@@ -43,7 +31,6 @@ class NvidiaModel(
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    private val json = Json { ignoreUnknownKeys = true }
     private val JSON_TYPE = MediaType.Companion.parse("application/json")
 
     suspend fun planNextAction(
@@ -53,8 +40,8 @@ class NvidiaModel(
         previousActions: List<String>,
         availableTools: List<ToolSpec>
     ): ModelPlan {
-        val config: NvidiaModelConfig = settings.currentModelConfig() ?: NvidiaModelConfig(apiKey = "")
-        if (config.apiKey.isBlank()) {
+        val config: ModelConfig? = settings.currentModelConfig()
+        if (config == null || config.apiKey.isBlank()) {
             return ModelPlan(
                 action = null,
                 reasoning = null,
@@ -93,7 +80,7 @@ class NvidiaModel(
             val response = chat(systemPrompt, userPrompt, config)
             parsePlan(response)
         } catch (e: Exception) {
-            val fallbackConfig = NvidiaModelConfig(
+            val fallbackConfig = ModelConfig(
                 apiKey = config.apiKey,
                 baseUrl = config.baseUrl,
                 model = "nvidia/nemotron-4-340b-instruct",
@@ -113,41 +100,37 @@ class NvidiaModel(
         }
     }
 
-    private suspend fun chat(systemPrompt: String, userPrompt: String, config: NvidiaModelConfig): String = withContext(Dispatchers.IO) {
-        val body = buildJsonObject {
-            put("model", config.model)
-            put("messages", buildList {
-                add(buildJsonObject {
-                    put("role", "system")
-                    put("content", systemPrompt)
-                })
-                add(buildJsonObject {
-                    put("role", "user")
-                    put("content", userPrompt)
-                })
-            })
-            put("temperature", config.temperature)
-            put("max_tokens", config.maxTokens)
-            put("stream", false)
-        }
-
+    private suspend fun chat(systemPrompt: String, userPrompt: String, config: ModelConfig): String = withContext(Dispatchers.IO) {
+        val body = buildJsonBody(systemPrompt, userPrompt, config)
         val request = Request.Builder()
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.create(body.toString(), JSON_TYPE))
+            .post(RequestBody.Companion.create(body, JSON_TYPE))
             .build()
-
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 throw RuntimeException("HTTP ${response.code}: ${response.body?.string() ?: ""}")
             }
-            val responseBody = response.body?.string() ?: ""
-            val responseJson = json.parseToJsonElement(responseBody) as JsonObject
-            val choices = responseJson["choices"]?.jsonObject?.jsonArray ?: emptyList()
-            val message = choices.firstOrNull()?.jsonObject?.get("message") as? JsonObject ?: emptyMap()
-            message["content"]?.toString() ?: ""
+            response.body?.string() ?: ""
         }
+    }
+
+    private fun buildJsonBody(systemPrompt: String, userPrompt: String, config: ModelConfig): String {
+        return """{
+  "model": "${escapeJson(config.model)}",
+  "messages": [
+    {"role": "system", "content": "${escapeJson(systemPrompt)}"},
+    {"role": "user", "content": "${escapeJson(userPrompt)}"}
+  ],
+  "temperature": ${config.temperature},
+  "max_tokens": ${config.maxTokens},
+  "stream": false
+}"""
+    }
+
+    private fun escapeJson(s: String): String {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
     }
 
     private fun parsePlan(rawReply: String): ModelPlan {
@@ -156,12 +139,10 @@ class NvidiaModel(
         val jsonEnd = trimmed.lastIndexOf('}')
         if (jsonStart >= 0 && jsonEnd > jsonStart) {
             val jsonStr = trimmed.substring(jsonStart, jsonEnd + 1)
-            val parsed = json.parseToJsonElement(jsonStr) as JsonObject
-            val toolName = parsed["tool"]?.toString() ?: ""
-            val argsObj = parsed["arguments"] as? JsonObject
-            val arguments = argsObj?.entries?.associate { it.key to it.value.toString() } ?: emptyMap()
-            val expectedChange = parsed["expectedChange"]?.toString()
-            val isComplete = parsed["isLikelyComplete"]?.toString()?.toBoolean() ?: false
+            val toolName = extractJsonString(jsonStr, "tool") ?: ""
+            val arguments = extractJsonMap(jsonStr, "arguments")
+            val expectedChange = extractJsonString(jsonStr, "expectedChange")
+            val isComplete = extractJsonString(jsonStr, "isLikelyComplete")?.toBoolean() ?: false
 
             return ModelPlan(
                 action = if (toolName == "done") null else PlannedAction(
@@ -182,9 +163,22 @@ class NvidiaModel(
         )
     }
 
+    private fun extractJsonString(json: String, key: String): String? {
+        val pattern = "\"${key}\"\\s*:\\s*\"([^\"]*)\"".toRegex()
+        return pattern.find(json)?.groupValues?.get(1)
+    }
+
+    private fun extractJsonMap(json: String, key: String): Map<String, Any> {
+        val pattern = "\"${key}\"\\s*:\\s*\\{([^}]*)\\}".toRegex()
+        return pattern.find(json)?.groupValues?.get(1)?.split(",")?.associate { pair ->
+            val kv = pair.split(":", limit = 2)
+            if (kv.size == 2) kv[0].trim().trim('"') to kv[1].trim().trim('"') else null
+        }?.filterNotNull() ?: emptyMap()
+    }
+
     suspend fun verifyApiKey(apiKey: String): Boolean {
         return try {
-            val testConfig = NvidiaModelConfig(
+            val testConfig = ModelConfig(
                 apiKey = apiKey,
                 baseUrl = "https://integrate.api.nvidia.com/v1",
                 model = "nvidia/nemotron-4-340b-instruct",
