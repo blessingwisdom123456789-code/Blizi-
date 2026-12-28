@@ -5,7 +5,7 @@ import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -31,7 +31,6 @@ class NvidiaModel(
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    private val JSON_TYPE: MediaType = MediaType.Companion.parse("application/json")!!
 
     suspend fun planNextAction(
         systemPrompt: String,
@@ -106,7 +105,7 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.create(body, JSON_TYPE))
+            .post(RequestBody.Companion.create(body, "application/json".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
@@ -171,12 +170,18 @@ class NvidiaModel(
     private fun extractJsonMap(json: String, key: String): Map<String, Any> {
         val pattern = "\"${key}\"\\s*:\\s*\\{([^}]*)\\}".toRegex()
         val match = pattern.find(json)?.groupValues?.get(1)
-        return match?.let { inner ->
-            inner.split(",").associate { pair ->
+        val result = mutableMapOf<String, Any>()
+        if (match != null) {
+            match.split(",").forEach { pair ->
                 val kv = pair.split(":", limit = 2)
-                if (kv.size == 2) kv[0].trim().trim('"') to kv[1].trim().trim('"') else null
-            }.filter { it != null }
-        } ?: emptyMap()
+                if (kv.size == 2) {
+                    val k = kv[0].trim().trim('"')
+                    val v = kv[1].trim().trim('"')
+                    result[k] = v
+                }
+            }
+        }
+        return result
     }
 
     suspend fun verifyApiKey(apiKey: String): Boolean {
