@@ -89,7 +89,7 @@ class SettingsRepository(
         val encryptedKey = prefs.getString(KEY_FISH_API_KEY, null) ?: return null
         val apiKey = secretCipher.decrypt(encryptedKey)
         val modelId = prefs.getString(KEY_FISH_MODEL_ID, "")
-        val enabled = prefs.getString(KEY_VOICE_ENABLED, "true").toBoolean()
+        val enabled = prefs.getString(KEY_VOICE_ENABLED, "true")!!.toBoolean()
 
         return VoiceConfig(
             fishAudioApiKey = apiKey,
