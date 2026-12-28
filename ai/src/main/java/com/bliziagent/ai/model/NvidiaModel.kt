@@ -5,8 +5,6 @@ import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.parse
-import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -45,20 +43,35 @@ class NvidiaModel(
             return ModelPlan(
                 action = null,
                 reasoning = null,
-                rawReply = "No NVIDIA API key configured."
+                rawReply = "No NVIDIA API key configured. Please add it in Settings."
             )
         }
 
         val toolsJson = availableTools.joinToString(separator = "\n") { "- ${it.name}: ${it.description}" }
+        val previousJson = if (previousActions.isNotEmpty()) previousActions.joinToString("\n- ") else "None yet"
 
         val userPrompt = """
         GOAL: $goal
-        SCREEN: $screenSummary
-        TOOLS: $toolsJson
 
-        Reply with JSON only: {"tool":"name","arguments":{}}
-        If done: {"tool":"done","arguments":{}}
-        If stuck: {"tool":"done","arguments":{}}
+        SCREEN: $screenSummary
+
+        PREVIOUS ACTIONS:
+        $previousJson
+
+        AVAILABLE TOOLS:
+        $toolsJson
+
+        Decide the NEXT SINGLE action. Reply with ONLY a JSON object:
+        {
+          "tool": "tool_name",
+          "arguments": {"key": "value"},
+          "expectedChange": "what should change on screen",
+          "isLikelyComplete": true/false
+        }
+
+        If the task is already complete, set tool to "done" and arguments to {}.
+        If you need more information, set tool to "ask_user" with arguments {"question": "..."}.
+        Do not explain. JSON only.
         """.trimIndent()
 
         return try {
@@ -75,11 +88,11 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.create(body, MediaType.Companion.parse("application/json")))
+            .post(RequestBody.Companion.create(body, null))
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw RuntimeException("HTTP ${response.code}")
+                throw RuntimeException("HTTP ${response.code}: ${response.body?.string() ?: ""}")
             }
             response.body?.string() ?: ""
         }
@@ -92,14 +105,14 @@ class NvidiaModel(
     {"role": "system", "content": "${escapeJson(systemPrompt)}"},
     {"role": "user", "content": "${escapeJson(userPrompt)}"}
   ],
-  "temperature": 0.7,
-  "max_tokens": 1024,
+  "temperature": ${config.temperature},
+  "max_tokens": ${config.maxTokens},
   "stream": false
 }"""
     }
 
     private fun escapeJson(s: String): String {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
     }
 
     private fun parsePlan(rawReply: String): ModelPlan {
