@@ -71,9 +71,9 @@ class SettingsRepository(
         val encryptedKey = prefs.getString(KEY_NVIDIA_API_KEY, null) ?: return null
         val apiKey = secretCipher.decrypt(encryptedKey)
         val baseUrl = prefs.getString(KEY_NVIDIA_BASE_URL, "https://integrate.api.nvidia.com/v1")!!
-        val model = prefs.getString(KEY_NVIDIA_MODEL, "nvidia/nemotron-4-340b-instruct")
-        val temp = prefs.getString("nvidia_temperature", "0.7").toDouble()
-        val maxTokens = prefs.getString("nvidia_max_tokens", "1024").toInt()
+        val model = prefs.getString(KEY_NVIDIA_MODEL, "nvidia/nemotron-4-340b-instruct")!!
+        val temp = prefs.getString("nvidia_temperature", "0.7")!!.toDouble()
+        val maxTokens = prefs.getString("nvidia_max_tokens", "1024")!!.toInt()
 
         return ModelConfig(
             apiKey = apiKey,
