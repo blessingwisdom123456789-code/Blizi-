@@ -5,7 +5,6 @@ import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -31,7 +30,6 @@ class NvidiaModel(
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    private val JSON_TYPE: MediaType = MediaType.Companion.parse("application/json")!!
 
     suspend fun planNextAction(
         systemPrompt: String,
@@ -90,7 +88,7 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.create(body, JSON_TYPE))
+            .post(RequestBody.Companion.create(body, null))
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
