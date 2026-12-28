@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.parseToJsonElement
+import kotlinx.serialization.json.JsonElement
 
 data class NvidiaModelConfig(
     val apiKey: String,
@@ -138,7 +139,9 @@ class NvidiaModel(
             val responseJson = json.parseToJsonElement(response.body!!.string()) as JsonObject
             val choices = responseJson["choices"]?.jsonObject?.jsonArray ?: emptyList()
             val message = choices.firstOrNull()?.jsonObject?.get("message") as? JsonObject ?: emptyMap()
-            message["content"]?.jsonPrimitive?.content ?: ""
+            val content = message["content"]
+            if (content is JsonObject) content["content"]?.toString() ?: ""
+            else content?.toString() ?: ""
         }
     }
 
@@ -149,11 +152,11 @@ class NvidiaModel(
         if (jsonStart >= 0 && jsonEnd > jsonStart) {
             val jsonStr = trimmed.substring(jsonStart, jsonEnd + 1)
             val parsed = json.parseToJsonElement(jsonStr) as JsonObject
-            val toolName = parsed["tool"]?.jsonPrimitive?.content ?: ""
+            val toolName = parsed["tool"]?.toString() ?: ""
             val argsObj = parsed["arguments"] as? JsonObject
-            val arguments = argsObj?.entries?.associate { it.key to it.value.jsonPrimitive?.content ?: it.value } ?: emptyMap()
-            val expectedChange = parsed["expectedChange"]?.jsonPrimitive?.content
-            val isComplete = parsed["isLikelyComplete"]?.jsonPrimitive?.content?.toBoolean() ?: false
+            val arguments = argsObj?.entries?.associate { it.key to it.value.toString() } ?: emptyMap()
+            val expectedChange = parsed["expectedChange"]?.toString()
+            val isComplete = parsed["isLikelyComplete"]?.toString()?.toBoolean() ?: false
 
             return ModelPlan(
                 action = if (toolName == "done") null else PlannedAction(

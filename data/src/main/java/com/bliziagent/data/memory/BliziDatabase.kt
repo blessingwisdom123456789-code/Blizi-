@@ -7,9 +7,12 @@ import androidx.room.RoomDatabase
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import kotlinx.coroutines.flow.Flow
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 
+@Entity(tableName = "memory_entries")
 data class MemoryEntry(
+    @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val key: String,
     val text: String,
@@ -24,7 +27,7 @@ interface MemoryDao {
     @Query("SELECT * FROM memory_entries ORDER BY createdAt DESC LIMIT :limit")
     suspend fun getRecent(limit: Int): List<MemoryEntry>
 
-    @Query("SELECT * FROM memory_entries WHERE text LIKE %:query% LIMIT :limit")
+    @Query("SELECT * FROM memory_entries WHERE text LIKE '%' || :query || '%' LIMIT :limit")
     suspend fun search(query: String, limit: Int): List<MemoryEntry>
 
     @Query("SELECT COUNT(*) FROM memory_entries WHERE key = :key")
