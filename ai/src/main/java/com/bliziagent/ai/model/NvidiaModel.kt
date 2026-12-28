@@ -4,7 +4,7 @@ import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -44,7 +44,7 @@ class NvidiaModel(
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
     private val json = Json { ignoreUnknownKeys = true }
-    private val JSON_TYPE = okhttp3.MediaType.get("application/json")
+    private val JSON_TYPE = MediaType.Companion.parse("application/json")
 
     suspend fun planNextAction(
         systemPrompt: String,
@@ -53,7 +53,7 @@ class NvidiaModel(
         previousActions: List<String>,
         availableTools: List<ToolSpec>
     ): ModelPlan {
-        val config = settings.currentModelConfig() ?: NvidiaModelConfig(apiKey = "")
+        val config: NvidiaModelConfig = settings.currentModelConfig() ?: NvidiaModelConfig(apiKey = "")
         if (config.apiKey.isBlank()) {
             return ModelPlan(
                 action = null,
@@ -93,7 +93,13 @@ class NvidiaModel(
             val response = chat(systemPrompt, userPrompt, config)
             parsePlan(response)
         } catch (e: Exception) {
-            val fallbackConfig = config.copy(model = "nvidia/nemotron-4-340b-instruct")
+            val fallbackConfig = NvidiaModelConfig(
+                apiKey = config.apiKey,
+                baseUrl = config.baseUrl,
+                model = "nvidia/nemotron-4-340b-instruct",
+                temperature = config.temperature,
+                maxTokens = config.maxTokens
+            )
             try {
                 val response = chat(systemPrompt, userPrompt, fallbackConfig)
                 parsePlan(response)
@@ -129,7 +135,7 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.toMediaType(body.toString(), JSON_TYPE))
+            .post(RequestBody.Companion.create(body.toString(), JSON_TYPE))
             .build()
 
         client.newCall(request).execute().use { response ->
@@ -178,7 +184,13 @@ class NvidiaModel(
 
     suspend fun verifyApiKey(apiKey: String): Boolean {
         return try {
-            val testConfig = NvidiaModelConfig(apiKey = apiKey, model = "nvidia/nemotron-4-340b-instruct", maxTokens = 10)
+            val testConfig = NvidiaModelConfig(
+                apiKey = apiKey,
+                baseUrl = "https://integrate.api.nvidia.com/v1",
+                model = "nvidia/nemotron-4-340b-instruct",
+                temperature = 0.7,
+                maxTokens = 10
+            )
             chat("You are a test.", "Reply with: ok", testConfig)
             true
         } catch (e: Exception) {
