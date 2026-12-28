@@ -38,7 +38,7 @@ interface MemoryDao {
 }
 
 @Database(entities = [MemoryEntry::class], version = 1)
-abstract class BliziDatabase : RoomDatabase {
+abstract class BliziDatabase : RoomDatabase() {
     abstract fun memoryDao(): MemoryDao
 
     companion object {

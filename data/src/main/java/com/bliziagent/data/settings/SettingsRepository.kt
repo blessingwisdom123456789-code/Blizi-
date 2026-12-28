@@ -2,6 +2,7 @@ package com.bliziagent.data.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.bliziagent.data.security.SecretCipher
 import kotlinx.coroutines.CoroutineScope
 
 data class ModelConfig(
@@ -46,23 +47,23 @@ class SettingsRepository(
     ) {
         val encrypted = secretCipher.encrypt(apiKey)
         val prefs = context.getSharedPreferences("blizi_settings_sync", Context.MODE_PRIVATE)
-        prefs.edit {
-            putString(KEY_NVIDIA_API_KEY, encrypted)
-            putString(KEY_NVIDIA_BASE_URL, baseUrl)
-            putString(KEY_NVIDIA_MODEL, model)
-            putString("nvidia_temperature", temperature.toString())
-            putString("nvidia_max_tokens", maxTokens.toString())
-        }
+        val editor = prefs.edit()
+        editor.putString(KEY_NVIDIA_API_KEY, encrypted)
+        editor.putString(KEY_NVIDIA_BASE_URL, baseUrl)
+        editor.putString(KEY_NVIDIA_MODEL, model)
+        editor.putString("nvidia_temperature", temperature.toString())
+        editor.putString("nvidia_max_tokens", maxTokens.toString())
+        editor.apply()
     }
 
     suspend fun saveFishAudioConfigSync(apiKey: String, modelId: String, enabled: Boolean) {
         val encrypted = secretCipher.encrypt(apiKey)
         val prefs = context.getSharedPreferences("blizi_settings_sync", Context.MODE_PRIVATE)
-        prefs.edit {
-            putString(KEY_FISH_API_KEY, encrypted)
-            putString(KEY_FISH_MODEL_ID, modelId)
-            putString(KEY_VOICE_ENABLED, enabled.toString())
-        }
+        val editor = prefs.edit()
+        editor.putString(KEY_FISH_API_KEY, encrypted)
+        editor.putString(KEY_FISH_MODEL_ID, modelId)
+        editor.putString(KEY_VOICE_ENABLED, enabled.toString())
+        editor.apply()
     }
 
     fun currentModelConfig(): ModelConfig? {
