@@ -72,7 +72,7 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.create(body.toByteArray(Charsets.UTF_8)))
+            .post(RequestBody.Companion.create(body))
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
