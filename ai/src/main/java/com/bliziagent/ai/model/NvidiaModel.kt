@@ -5,7 +5,7 @@ import com.bliziagent.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType
+import okhttp3.MediaType.Companion.parse as parseMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -31,7 +31,7 @@ class NvidiaModel(
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
-    private val JSON_TYPE: MediaType = MediaType.Companion.parse("application/json")!!
+    private val JSON_TYPE: MediaType = parseMediaType("application/json")!!
 
     suspend fun planNextAction(
         systemPrompt: String,
