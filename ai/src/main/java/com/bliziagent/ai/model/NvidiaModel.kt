@@ -45,7 +45,7 @@ class NvidiaModel(
             return ModelPlan(
                 action = null,
                 reasoning = null,
-                rawReply = "No NVIDIA API key configured. Please add it in Settings."
+                rawReply = "No NVIDIA API key configured."
             )
         }
 
@@ -74,7 +74,7 @@ class NvidiaModel(
             .url("${config.baseUrl}/chat/completions")
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .post(RequestBody.Companion.create(body, JSON_TYPE))
+            .post(RequestBody.Companion.create(body.toByteArray(Charsets.UTF_8), JSON_TYPE))
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
